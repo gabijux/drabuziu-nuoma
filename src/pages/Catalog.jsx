@@ -3,7 +3,23 @@ import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard.jsx';
 import { products, CATEGORIES, OCCASIONS, SIZES } from '../data/products.js';
 
-const MAX_PRICE = Math.max(...products.map((p) => p.pricePerDay));
+// Kaina pagal nuomos tipą: 'short' = už 3 d., 'long' = už mėnesį
+const priceOf = (p, mode) => (mode === 'long' ? p.pricemonth : p.price3d);
+const MAX = {
+  short: Math.max(...products.map((p) => priceOf(p, 'short'))),
+  long: Math.max(...products.map((p) => priceOf(p, 'long'))),
+};
+
+const MODES = [
+  { id: 'short', label: 'Trumpalaikė nuoma', param: '' },
+  { id: 'long', label: 'Ilgalaikė nuoma', param: 'ilgalaike' },
+];
+
+// Kokia tvarka rodomos kategorijos, kai pasirinkta „Rekomenduojami“
+const CATEGORY_ORDER = {
+  short: ['sukneles', 'kostiumai', 'marskiniai', 'svarkai', 'kelnes', 'paltai'], // progoms
+  long: ['paltai', 'svarkai', 'kelnes', 'marskiniai', 'kostiumai', 'sukneles'],  // sezoniniai
+};
 
 const SORT_OPTIONS = [
   { value: 'populiarus', label: 'Rekomenduojami' },
@@ -16,18 +32,28 @@ export default function Catalog() {
   const [params, setParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // Filters live in the URL, so a filtered list can be shared or bookmarked
+  // Filtrai ir nuomos tipas saugomi URL, todėl sąrašą galima bendrinti ar išsaugoti
+  const mode = params.get('nuoma') === 'ilgalaike' ? 'long' : 'short';
   const query = params.get('q') ?? '';
   const categories = params.get('kategorija')?.split(',').filter(Boolean) ?? [];
   const sizes = params.get('dydis')?.split(',').filter(Boolean) ?? [];
   const occasion = params.get('proga') ?? '';
-  const maxPrice = Number(params.get('kaina') ?? MAX_PRICE);
+  const maxPrice = Number(params.get('kaina') ?? MAX[mode]);
   const sort = params.get('rikiuoti') ?? 'populiarus';
 
   const update = (key, value) => {
     const next = new URLSearchParams(params);
     if (value === '' || value == null || (Array.isArray(value) && value.length === 0)) next.delete(key);
     else next.set(key, Array.isArray(value) ? value.join(',') : value);
+    setParams(next, { replace: true });
+  };
+
+  // Keičiant nuomos tipą, kainos filtras nunulinamas (skiriasi skalės)
+  const setMode = (m) => {
+    const next = new URLSearchParams(params);
+    next.delete('kaina');
+    if (m.param) next.set('nuoma', m.param);
+    else next.delete('nuoma');
     setParams(next, { replace: true });
   };
 
@@ -40,24 +66,46 @@ export default function Catalog() {
       if (categories.length && !categories.includes(p.category)) return false;
       if (sizes.length && !sizes.some((s) => p.sizes.includes(s))) return false;
       if (occasion && p.occasion !== occasion) return false;
-      if (p.pricePerDay > maxPrice) return false;
+      if (priceOf(p, mode) > maxPrice) return false;
       return true;
     });
     const sorted = [...filtered];
-    if (sort === 'pigiausi') sorted.sort((a, b) => a.pricePerDay - b.pricePerDay);
-    if (sort === 'brangiausi') sorted.sort((a, b) => b.pricePerDay - a.pricePerDay);
+    if (sort === 'populiarus') {
+      const order = CATEGORY_ORDER[mode];
+      sorted.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
+    }
+    if (sort === 'pigiausi') sorted.sort((a, b) => priceOf(a, mode) - priceOf(b, mode));
+    if (sort === 'pigiausi') sorted.sort((a, b) => priceOf(a, mode) - priceOf(b, mode));
+    if (sort === 'brangiausi') sorted.sort((a, b) => priceOf(b, mode) - priceOf(a, mode));
     if (sort === 'pavadinimas') sorted.sort((a, b) => a.name.localeCompare(b.name, 'lt'));
     return sorted;
-  }, [query, categories.join(), sizes.join(), occasion, maxPrice, sort]);
+  }, [mode, query, categories.join(), sizes.join(), occasion, maxPrice, sort]);
 
-  const activeFilterCount = categories.length + sizes.length + (occasion ? 1 : 0) + (maxPrice < MAX_PRICE ? 1 : 0);
+  const activeFilterCount = categories.length + sizes.length + (occasion ? 1 : 0) + (maxPrice < MAX[mode] ? 1 : 0);
 
-  const clearAll = () => setParams(new URLSearchParams(), { replace: true });
+  // Išvalo filtrus, bet palieka pasirinktą nuomos tipą
+  const clearAll = () => setParams(mode === 'long' ? { nuoma: 'ilgalaike' } : {}, { replace: true });
 
   return (
     <div className="container catalog">
       <div className="catalog-head">
         <h1>Drabužiai nuomai</h1>
+
+        <div className="sr-tabs" role="tablist" aria-label="Nuomos tipas">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={mode === m.id}
+              className={`sr-tab ${mode === m.id ? 'is-active' : ''}`}
+              onClick={() => setMode(m)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
         <div className="catalog-toolbar">
           <label className="search">
             <span className="visually-hidden">Ieškoti</span>
@@ -126,14 +174,14 @@ export default function Catalog() {
           </fieldset>
 
           <fieldset>
-            <legend>Kaina per dieną</legend>
+            <legend>{mode === 'long' ? 'Kaina už mėnesį' : 'Kaina už 3 dienas'}</legend>
             <input
               type="range"
               min="2"
-              max={MAX_PRICE}
+              max={MAX[mode]}
               step="1"
               value={maxPrice}
-              onChange={(e) => update('kaina', Number(e.target.value) === MAX_PRICE ? '' : e.target.value)}
+              onChange={(e) => update('kaina', Number(e.target.value) === MAX[mode] ? '' : e.target.value)}
             />
             <p className="muted">iki {maxPrice} €</p>
           </fieldset>
@@ -148,7 +196,7 @@ export default function Catalog() {
           {results.length > 0 ? (
             <div className="product-grid">
               {results.map((p) => (
-                <ProductCard key={p.id} product={p} />
+                <ProductCard key={p.id} product={p} mode={mode} />
               ))}
             </div>
           ) : (

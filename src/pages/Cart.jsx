@@ -14,7 +14,7 @@ export default function Cart() {
     return (
       <div className="container narrow empty">
         <h1>Užsakymas pateiktas</h1>
-        <p>Patvirtinimą gausi el. paštu.</p>
+        <p>Patvirtinimą gausite el. paštu.</p>
         <Link to="/drabuziai" className="button button-primary">Grįžti į katalogą</Link>
       </div>
     );
@@ -24,7 +24,7 @@ export default function Cart() {
     return (
       <div className="container narrow empty">
         <h1>Krepšelis tuščias</h1>
-        <p>Išsirink drabužį, pasirink dydį ir nuomos laikotarpį.</p>
+        <p>Išsirinkite drabužį, pasirinkite dydį ir nuomos laikotarpį.</p>
         <Link to="/drabuziai" className="button button-primary">Peržiūrėti drabužius</Link>
       </div>
     );
@@ -65,7 +65,7 @@ export default function Cart() {
           <h2>Suma</h2>
           <dl>
             <div><dt>Nuoma</dt><dd>{formatPrice(subtotal)}</dd></div>
-            <div><dt>Valymas</dt><dd>Įskaičiuotas</dd></div>
+            <div><dt>Žalos apsauga</dt><dd>{formatPrice(subtotal * 0.1)}</dd></div>
             <div><dt>Pristatymas į paštomatą</dt><dd>{formatPrice(DELIVERY)}</dd></div>
             <div className="summary-total"><dt>Iš viso</dt><dd>{formatPrice(subtotal + DELIVERY)}</dd></div>
           </dl>

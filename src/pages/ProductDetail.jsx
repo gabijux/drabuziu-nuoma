@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Garment from '../components/Garment.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import { useCart } from '../context/CartContext.jsx';
-import { products, getProduct, getCategory, RENTAL_PERIODS, SIZES, rentalPrice, formatPrice } from '../data/products.js';
+import {
+  products, getProduct, getCategory, RENTAL_PERIODS, RENTAL_PERIODS_M, SIZES,
+  rentalPrice, rentalPriceM, formatPrice
+} from '../data/products.js';
 import { getImpact } from '../data/impact.js';
 import NotFound from './NotFound.jsx';
 
 const MIN_DAYS = 1;
-const MAX_DAYS = 365;
+const MAX_DAYS = 20;
 
 const toISO = (d) => {
   const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -22,62 +25,54 @@ const addDays = (iso, n) => {
 const diffDays = (from, to) =>
   Math.round((new Date(`${to}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000) + 1; // imtinai
 
-// Kainos skaiciavimas pasirinktam laikotarpiui: taikoma didziausia nuolaida is RENTAL_PERIODS, kurios days <= pasirinktu dienu
-function customPrice(product, days) {
-  const tier = [...RENTAL_PERIODS].filter((p) => p.days <= days).sort((a, b) => b.days - a.days)[0];
-  const discount = tier?.discount ?? 0;
-  return Math.round(product.pricePerDay * days * (1 - discount) * 100) / 100;
-}
 
 export default function ProductDetail() {
   const { id } = useParams();
+  const [params] = useSearchParams();
   const product = getProduct(id);
   const { addItem } = useCart();
+
+  const [mode, setMode] = useState(params.get('nuoma') === 'ilgalaike' ? 'long' : 'short');
   const [size, setSize] = useState('');
-  const [period, setPeriod] = useState(RENTAL_PERIODS[0].days); // skaicius arba 'custom'
+  const [days, setDays] = useState(RENTAL_PERIODS[0].days);       // trumpalaikė: skaičius arba 'custom'
+  const [months, setMonths] = useState(RENTAL_PERIODS_M[0].months); // ilgalaikė
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [added, setAdded] = useState(false);
 
   const today = useMemo(() => toISO(new Date()), []);
-  const isCustom = period === 'custom';
-  const customDays = from && to ? diffDays(from, to) : 0;
-  const customError =
-    isCustom && from && to
-      ? customDays < MIN_DAYS
-        ? `Mažiausias nuomos laikotarpis – ${MIN_DAYS} d.`
-        : customDays > MAX_DAYS
-          ? `Didžiausias nuomos laikotarpis – ${MAX_DAYS} d.`
-          : ''
-      : '';
-  const customValid = isCustom && customDays >= MIN_DAYS && customDays <= MAX_DAYS;
 
   if (!product) return <NotFound />;
 
+  const long = mode === 'long';
+  const isCustom = !long && days === 'custom';
+  const customDays = from && to ? diffDays(from, to) : 0;
+  const customValid = isCustom && customDays >= MIN_DAYS && customDays <= MAX_DAYS;
+  const customError =
+    isCustom && from && to && !customValid
+      ? customDays < MIN_DAYS ? `Mažiausias laikotarpis – ${MIN_DAYS} d.` : `Didžiausias trumpalaikės nuomos laikotarpis – ${MAX_DAYS} d.`
+      : '';
+
   const category = getCategory(product.category);
-  const days = isCustom ? customDays : period;
-  const total = isCustom ? (customValid ? customPrice(product, customDays) : 0) : rentalPrice(product, period);
-  const canAdd = !!size && (!isCustom || customValid);
+  const total = long
+    ? rentalPriceM(product, months)
+    : isCustom
+      ? (customValid ? rentalPrice(product, customDays) : 0)
+      : rentalPrice(product, days);
+  const canAdd = !!size && (long || !isCustom || customValid);
   const impact = getImpact(category.shape, product.value, total);
   const similar = products.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 4);
 
-  const handleAdd = () => {
-    addItem({
-      productId: product.id,
-      size,
-      days,
-      price: total,
-      ...(isCustom ? { from, to } : {}),
-    });
-    setAdded(true);
-  };
+  const switchMode = (m) => { setMode(m); setAdded(false); };
+  const pickDays = (v) => { setDays(v); setAdded(false); };
 
-  const pick = (value) => { setPeriod(value); setAdded(false); };
-  const onFrom = (v) => {
-    setFrom(v);
-    // jei "iki" jau neatitinka, išvalome
-    if (to && (diffDays(v, to) < 1)) setTo('');
-    setAdded(false);
+  const handleAdd = () => {
+    addItem(
+      long
+        ? { productId: product.id, size, months, days: months * 30, price: total }
+        : { productId: product.id, size, days: isCustom ? customDays : days, price: total, ...(isCustom ? { from, to } : {}) },
+    );
+    setAdded(true);
   };
 
   return (
@@ -96,7 +91,8 @@ export default function ProductDetail() {
         <div className="product-info">
           <h1>{product.name}</h1>
           <p className="product-price">
-            {formatPrice(product.pricePerDay)} <span className="muted">per dieną</span>
+            {formatPrice(long ? product.pricemonth : product.price3d)}{' '}
+            <span className="muted">{long ? 'per mėnesį' : 'už 3 dienas'}</span>
           </p>
           <p>{product.description}</p>
 
@@ -130,36 +126,54 @@ export default function ProductDetail() {
 
           <fieldset className="option-group">
             <legend>Nuomos laikotarpis</legend>
+
             <div className="periods">
-              {RENTAL_PERIODS.map((p) => (
-                <button
-                  key={p.days}
-                  type="button"
-                  className={`period ${period === p.days ? 'is-active' : ''}`}
-                  aria-pressed={period === p.days}
-                  onClick={() => pick(p.days)}
-                >
-                  <strong>{p.days} d.</strong>
-                  <span>{formatPrice(rentalPrice(product, p.days))}</span>
-                  {p.discount > 0 && <span className="period-save">−{p.discount * 100} %</span>}
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`period ${isCustom ? 'is-active' : ''}`}
-                aria-pressed={isCustom}
-                onClick={() => pick('custom')}
-              >
-                <strong>Pasirinktas intervalas</strong>
-                <span>{customValid ? formatPrice(total) : 'Pasirinkite datas'}</span>
-              </button>
+              {long
+                ? RENTAL_PERIODS_M.map((p) => (
+                  <button
+                    key={p.months}
+                    type="button"
+                    className={`period ${months === p.months ? 'is-active' : ''}`}
+                    aria-pressed={months === p.months}
+                    onClick={() => { setMonths(p.months); setAdded(false); }}
+                  >
+                    <strong>{p.months} mėn.</strong>
+                    <span>{formatPrice(rentalPriceM(product, p.months))}</span>
+
+                  </button>
+                ))
+                : (
+                  <>
+                    {RENTAL_PERIODS.map((p) => (
+                      <button
+                        key={p.days}
+                        type="button"
+                        className={`period ${days === p.days ? 'is-active' : ''}`}
+                        aria-pressed={days === p.days}
+                        onClick={() => pickDays(p.days)}
+                      >
+                        <strong>{p.days} d.</strong>
+                        <span>{formatPrice(rentalPrice(product, p.days))}</span>
+                      </button>
+                    ))}
+                    <button type="button" className={`period ${isCustom ? 'is-active' : ''}`} aria-pressed={isCustom} onClick={() => pickDays('custom')}>
+                      <strong>Kita</strong>
+                      <span>{customValid ? formatPrice(total) : 'Pasirink datas'}</span>
+                    </button>
+                  </>
+                )}
             </div>
 
             {isCustom && (
               <div className="date-range">
                 <label>
                   Nuo
-                  <input type="date" value={from} min={today} onChange={(e) => onFrom(e.target.value)} />
+                  <input
+                    type="date"
+                    value={from}
+                    min={today}
+                    onChange={(e) => { setFrom(e.target.value); setTo(''); setAdded(false); }}
+                  />
                 </label>
                 <label>
                   Iki
@@ -173,10 +187,7 @@ export default function ProductDetail() {
                   />
                 </label>
                 <p className={`date-hint ${customError ? 'is-error' : 'muted'}`} role={customError ? 'alert' : undefined}>
-                  {customError ||
-                    (customValid
-                      ? `${customDays} d. nuomos laikotarpis`
-                      : `Nuo ${MIN_DAYS} iki ${MAX_DAYS} dienų.`)}
+                  {customError || (customValid ? `${customDays} d. nuomos laikotarpis` : `Nuo ${MIN_DAYS} iki ${MAX_DAYS} dienų.`)}
                 </p>
               </div>
             )}
@@ -188,14 +199,13 @@ export default function ProductDetail() {
             </h2>
             <ul className="impact-stats">
               <li>
-                <strong>~{impact.co2} kg</strong>
-                <span>CO₂ emisijų</span>
-              </li>
-              <li>
-                <strong>~{impact.water.toLocaleString('lt-LT')} l</strong>
+                <strong>~ {impact.water.toLocaleString('lt-LT')} l</strong>
                 <span>vandens</span>
               </li>
-
+              <li>
+                <strong>~ {impact.energy} kWh</strong>
+                <span>energijos</span>
+              </li>
             </ul>
             <p className="impact-note muted">
               Apytikslis vienos naujos panašios prekės pagaminimo poveikis.
@@ -225,7 +235,7 @@ export default function ProductDetail() {
           <h2>Panašūs drabužiai</h2>
           <div className="product-grid">
             {similar.map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <ProductCard key={p.id} product={p} mode={mode} />
             ))}
           </div>
         </section>
@@ -233,3 +243,5 @@ export default function ProductDetail() {
     </div>
   );
 }
+
+

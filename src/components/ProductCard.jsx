@@ -2,10 +2,15 @@ import { Link } from 'react-router-dom';
 import Garment from './Garment.jsx';
 import { getCategory, formatPrice } from '../data/products.js';
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, mode = 'short' }) {
   const category = getCategory(product.category);
+  const long = mode === 'long';
+
   return (
-    <Link to={`/drabuziai/${product.id}`} className="product-card">
+    <Link
+      to={`/drabuziai/${product.id}${long ? '?nuoma=ilgalaike' : ''}`}
+      className="product-card"
+    >
       <div className="product-card-image">
         <Garment shape={category.shape} color={product.hex} />
       </div>
@@ -15,7 +20,8 @@ export default function ProductCard({ product }) {
           {category.label} · {product.sizes.join(', ')}
         </p>
         <p className="product-card-price">
-          nuo <strong>{formatPrice(product.pricePerDay)}</strong> / d.
+          nuo <strong>{formatPrice(long ? product.pricemonth : product.price3d)}</strong>{' '}
+          {long ? '/ mėn.' : '/ 3d.'}
         </p>
       </div>
     </Link>

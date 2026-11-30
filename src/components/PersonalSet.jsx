@@ -10,7 +10,7 @@ export default function PersonalSetSection() {
     return (
         <div className="ps">
             <p className="ps-lead">
-                Nežinai, ką rinktis? Parodyk, kas tau patinka, o mūsų stilistas atrinks drabužius tau.
+                Nežinai, ką rinktis? Parodyk, kas tau patinka, o DI stilistas pateiks asmeninį pasiūlymą.
             </p>
 
             <ol className="ps-flow">
@@ -34,7 +34,7 @@ export default function PersonalSetSection() {
                 </li>
 
                 <li className="ps-step">
-                    <h3>Stilistas peržiūri ir įvertina</h3>
+                    <h3>DI stilistas įvertina</h3>
 
 
                     <div className="ps-stylist" >

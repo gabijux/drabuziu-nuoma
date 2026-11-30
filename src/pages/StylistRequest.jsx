@@ -1,11 +1,12 @@
 // Marsrutas: <Route path="/asm-pasiulymas" element={<StylistRequest />} />
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import Garment from '../components/Garment.jsx';
 import Mannequin, { SLOT_OF_SHAPE } from '../components/Mannequin.jsx';
+import CollectionCard from '../components/CollectionCard.jsx';
+import StylistLoading from '../components/StylistLoading.jsx';
 import { useAccount } from '../context/AccountContext.jsx';
 import { products, getCategory } from '../data/products.js';
-
 
 const TABS = [
     { id: 'photos', label: 'Nuotraukos' },
@@ -13,18 +14,17 @@ const TABS = [
     { id: 'model', label: 'Modeliavimas' },
 ];
 
-
-
-// Papildom kiekviena produkta forma ir spalva, kad nereiketu kaskart kviesti getCategory
+// Papildome kiekviena produkta forma, kad nereiketu kaskart kviesti getCategory
 const items = products.map((p) => {
     const cat = getCategory(p.category);
     return {
         ...p,
         shape: cat.shape,
-        catLabel: cat.name ?? cat.label ?? cat.title ?? p.category, // pritaikyk pagal savo getCategory objekta
+        catLabel: cat.name ?? cat.label ?? cat.title ?? p.category,
     };
 });
 const CATEGORIES = [...new Map(items.map((p) => [p.category, p.catLabel])).entries()];
+const SIZES = ["XS", "S", "M", "L", "XL"];
 
 export default function StylistRequest() {
     const [tab, setTab] = useState('photos');
@@ -32,10 +32,12 @@ export default function StylistRequest() {
     const [text, setText] = useState('');
     const [outfit, setOutfit] = useState({}); // slot -> product
     const [filter, setFilter] = useState('all');
-    const [sent, setSent] = useState(false);
+    const [phase, setPhase] = useState('form'); // 'form' | 'loading' | 'result'
+    const [result, setResult] = useState(null); // { requestId, collectionId }
+    const [size, setSize] = useState('');
+    const [added, setAdded] = useState(false);
     const tabRefs = useRef({});
-    const { submitRequest } = useAccount();
-
+    const { submitRequest, collections, requests } = useAccount();
 
     const addFiles = (e) => {
         const files = Array.from(e.target.files || []);
@@ -58,7 +60,6 @@ export default function StylistRequest() {
             const slot = SLOT_OF_SHAPE[p.shape] ?? 'top';
             const next = { ...prev };
             if (next[slot]?.id === p.id) { delete next[slot]; return next; }
-
             if (slot === 'dress') { delete next.top; delete next.bottom; }
             if (slot === 'top' || slot === 'bottom') delete next.dress;
             next[slot] = p;
@@ -79,48 +80,61 @@ export default function StylistRequest() {
         if (n !== null) { setTab(TABS[n].id); tabRefs.current[TABS[n].id]?.focus(); }
     };
 
-    const summary = useMemo(() => {
-        const parts = [];
-        if (images.length) parts.push(`${images.length} nuotr.`);
-        if (text.trim()) parts.push('aprašymą');
-        if (worn.length) parts.push(`${worn.length} drabužius lėlėje`);
-        return parts.join(', ');
-    }, [images.length, text, worn.length]);
+    const submit = async () => {
+        setPhase('loading');
+        const res = await submitRequest({ images, text, outfit }); // laukia, kol rinkinys paruostas
+        setResult(res);
+        setPhase('result');
+    };
 
-    if (sent) {
+    const reset = () => {
+        setImages([]); setText(''); setOutfit({}); setTab('photos'); setFilter('all');
+        setResult(null); setPhase('form');
+    };
+
+    /* ---------- 1) Laukiame atsakymo ---------- */
+    if (phase === 'loading') {
         return (
             <section className="section">
-                <div className="container sr-done">
-                    <h1>Užklausa stilistui išsiųsta</h1>
-                    <p> Rinkinys bus paruoštas per 3 d.d.</p>
-
-                    <div className="sr-submit" style={{ justifyContent: 'center' }}>
-
-                        <Link to="/stilisto-pasiulymai" className="button button-primary">Turimi stilisto pasiūlymai</Link>
-                        <button className="button button-ghost" onClick={() => setSent(false)}>Redaguoti užklausą</button>
-                        <button
-                            className="button button-ghost"
-                            onClick={() => { setImages([]); setText(''); setOutfit({}); setTab('photos'); setSent(false); }}
-                        >
-                            Nauja užklausa
-                        </button>
-                    </div>
-
+                <div className="container">
+                    <StylistLoading />
                 </div>
             </section>
         );
     }
 
+    /* ---------- 2) Rodome gauta rinkini ---------- */
+    if (phase === 'result' && result) {
+        const collection = collections.find((c) => c.id === result.collectionId); // gyva versija is konteksto
+        const request = requests.find((r) => r.id === result.requestId);
+        return (
+            <section className="section">
+                <div className="container">
+                    <div className="sr-result-head">
+                        <h1>Jūsų rinkinys paruoštas</h1>
+                        <div>
+                            <Link to="/stilisto-pasiulymai" className="text-link">Visi pasiūlymai</Link>{' · '}
+                            <button type="button" className="text-link sr-clear" onClick={reset}>Nauja užklausa</button>
+                        </div>
+                    </div>
+                    {collection && <CollectionCard c={collection} request={request} />}
+                </div>
+            </section>
+        );
+    }
+
+    /* ---------- 3) Forma ---------- */
     return (
         <section className="section">
             <div className="container">
                 <h1>Asmeninis rinkinys</h1>
-                <p className="sr-intro">Savo stilių galite perteikti keliais būdais: įkelkite nuotraukas, kuriose
-                    atsipindi jūsų mados stilius ir skonis, arba pateikite žodinį aprašymą, kokie drabužiai jums patinka,
-                    arba derinkite aprangas iš esamų pasirinkimų modeliavimo aplinkoje.
+                <p className="sr-intro">
+                    Savo stilių galite perteikti keliais būdais: įkelkite nuotraukas, kuriose atsispindi jūsų mados stilius ir skonis,
+                    arba pateikite žodinį aprašymą, kokie drabužiai jums patinka, arba derinkite aprangas iš esamų pasirinkimų
+                    modeliavimo aplinkoje.
                 </p>
 
-                <div className="sr-tabs" role="tablist" aria-label="Kaip nori parodyti stilių" onKeyDown={onTabKey}>
+                <div className="sr-tabs" role="tablist" aria-label="Kaip norite parodyti stilių" onKeyDown={onTabKey}>
                     {TABS.map((t) => (
                         <button
                             key={t.id}
@@ -134,13 +148,12 @@ export default function StylistRequest() {
                             onClick={() => setTab(t.id)}
                         >
                             {t.label}
-                            {/* {counts[t.id] > 0 && <span className="sr-count">{counts[t.id]}</span>} */}
                         </button>
                     ))}
                 </div>
 
                 <div className="sr-panel" role="tabpanel" id="panel-photos" aria-labelledby="tab-photos" hidden={tab !== 'photos'}>
-                    <p >Įkelkite nuotraukas, kuriose matomi drabužiai, stilius, įvaizdžiai, kurie patinka jums. </p>
+                    <p>Įkelkite nuotraukas, kuriose matomi drabužiai, stilius, įvaizdžiai, kurie patinka jums.</p>
                     <div className="sr-thumbs">
                         {images.map((i) => (
                             <figure key={i.id} className="sr-thumb">
@@ -156,8 +169,9 @@ export default function StylistRequest() {
                 </div>
 
                 <div className="sr-panel" role="tabpanel" id="panel-text" aria-labelledby="tab-text" hidden={tab !== 'text'}>
-                    <p>Aprašykite savo stilių: kokie drabužiai patinka, ko vengiate, kokios patinka spalvos.
-                        Jei ieškote drabužių konkrečiai progai, paminėkite ją. Galite nurodyti ir norimą biudžetą.
+                    <p>
+                        Aprašykite savo stilių: kokie drabužiai patinka, ko vengiate, kokios patinka spalvos. Jei ieškote drabužių
+                        konkrečiai progai, paminėkite ją. Galite nurodyti ir norimą biudžetą.
                     </p>
                     <textarea
                         rows={8}
@@ -205,10 +219,31 @@ export default function StylistRequest() {
                     </div>
                 </div>
 
-                <div className="sr-submit">
+                <br></br>
+                <fieldset className="option-group">
 
-                    <button className="button button-primary" disabled={!hasInput} onClick={() => setSent(true)}>
-                        Siųsti stilistui
+                    <legend>Dydis</legend>
+                    <div className="chips">
+                        {SIZES.map((s) => {
+
+                            return (
+                                <button
+                                    key={s}
+                                    type="button"
+                                    className={`chip ${size === s ? 'is-active' : ''}`}
+                                    aria-pressed={size === s}
+                                    onClick={() => { setSize(s); setAdded(false); }}
+                                >
+                                    {s}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </fieldset>
+
+                <div className="sr-submit">
+                    <button className="button button-primary" disabled={!hasInput} onClick={submit}>
+                        Gauti pasiūlymą
                     </button>
                     {!hasInput && <span className="muted">Privalote pridėti informacijos bent vienoje dalyje</span>}
                 </div>

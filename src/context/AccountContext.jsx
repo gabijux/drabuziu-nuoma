@@ -8,6 +8,7 @@ import { SLOT_OF_SHAPE } from '../components/Mannequin.jsx';
 const AccountContext = createContext(null);
 export const useAccount = () => useContext(AccountContext);
 
+export const ANSWER_DELAY_MS = 5500; // kiek ilgai rodomas "ruošiamas rinkinys"
 const DEMO_USER = { name: 'Vardenis Pavardenis', email: 'vardenis@pavyzdys.lt', city: 'Kaunas' };
 const today = () => new Date().toISOString();
 const swatch = (c) =>
@@ -44,11 +45,13 @@ function seed() {
         requestId: 'r1',
         createdAt: '2026-10-13T09:00:00.000Z',
         title: 'Vestuvių svečio rinkinys',
-        note: 'Prie jūsų mėgstamos žalios spalvos, pridėjau neutralų paltą, kad suknelė derėtų prie lapkričio orų.',
+        note: 'Paėmiau tavo žalią akcentą ir pridėjau neutralų paltą, kad suknelė derėtų prie lapkričio oro.',
         items: collectionItems(['smaragdo-suknele', 'kupranugario-paltas']),
         status: 'new',
     };
-    const old = collectionItems(['balti-marskiniai', 'smelio-svarkas']).map((i) => line(i, 4));
+    // Praėjusi nuoma: drabužiai jau grąžinti
+    const old = collectionItems(['balti-marskiniai', 'smelio-svarkas'])
+        .map((i) => ({ ...line(i, 4), returnedAt: '2026-09-06T10:00:00.000Z' }));
     const purchase = {
         id: 'p1',
         createdAt: '2026-09-02T12:00:00.000Z',
@@ -56,37 +59,50 @@ function seed() {
         items: old,
         total: old.reduce((s, i) => s + i.price, 0),
     };
-    return { requests: [request], collections: [collection], purchases: [purchase] };
+    // Aktyvi nuoma (demo): užsakyta prieš 1 dieną, 5 d. laikotarpiui
+    const current = collectionItems(['juoda-kokteiline', 'velvetines-kelnes']).map((i) => line(i, 5));
+    const active = {
+        id: 'p2',
+        createdAt: new Date(Date.now() - 86400000).toISOString(),
+        title: 'Savaitgalio rinkinys',
+        items: current,
+        total: current.reduce((s, i) => s + i.price, 0),
+    };
+    return { requests: [request], collections: [collection], purchases: [active, purchase] };
 }
 
 export function AccountProvider({ children }) {
     const [state, setState] = useState(seed);
 
-    // Nauja užklausa; po kelių sekundžių "stilistas" demonstracijai atsako.
+    // Nauja užklausa. Grąžina Promise, kuris išsipildo, kai rinkinys paruoštas.
+    // DEMO: vėlavimą ir rinkinio turinį pakeisk tikru stilisto/DI atsakymu.
     const submitRequest = useCallback(({ images, text, outfit }) => {
-        const id = `r${Date.now()}`;
-        const request = { id, createdAt: today(), status: 'pending', text: text.trim(), images: images.map((i) => i.url), outfit };
+        const requestId = `r${Date.now()}`;
+        const collectionId = `c${Date.now()}`;
+        const request = { id: requestId, createdAt: today(), status: 'pending', text: text.trim(), images: images.map((i) => i.url), outfit };
         setState((s) => ({ ...s, requests: [request, ...s.requests] }));
 
-        setTimeout(() => {
-            setState((s) => ({
-                ...s,
-                requests: s.requests.map((r) => (r.id === id ? { ...r, status: 'answered' } : r)),
-                collections: [
-                    {
-                        id: `c${Date.now()}`,
-                        requestId: id,
-                        createdAt: today(),
-                        title: 'Tavo asmeninis rinkinys',
-                        note: 'Peržiūrėjau tavo užklausą ir sudėliojau rinkinį, kuris atitinka tavo pageidavimus.',
-                        items: collectionItems(['tamsiai-melynas-kostiumas', 'silkine-palaidine', 'bordo-vakarine']),
-                        status: 'new',
-                    },
-                    ...s.collections,
-                ],
-            }));
-        }, 6000); // DEMO: pašalink, kai bus tikras stilistas
-        return id;
+        return new Promise((resolve) => {
+            setTimeout(() => {
+                setState((s) => ({
+                    ...s,
+                    requests: s.requests.map((r) => (r.id === requestId ? { ...r, status: 'answered' } : r)),
+                    collections: [
+                        {
+                            id: collectionId,
+                            requestId,
+                            createdAt: today(),
+                            title: 'Tavo asmeninis rinkinys',
+                            note: 'Spalvos ir tekstūros atitinka jūsų skonį.',
+                            items: collectionItems(['tamsiai-melynas-kostiumas', 'bordo-vakarine']),
+                            status: 'new',
+                        },
+                        ...s.collections,
+                    ],
+                }));
+                resolve({ requestId, collectionId });
+            }, ANSWER_DELAY_MS);
+        });
     }, []);
 
     const orderCollection = useCallback((collectionId, days) => {

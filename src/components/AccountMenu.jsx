@@ -38,10 +38,10 @@ export default function AccountMenu() {
                 <div className="account-dropdown">
                     <Link to="/profilis">Profilis</Link>
                     <Link to="/stilisto-pasiulymai">
-                        Gauti stilisto pasiūlymai
+                        Ankstesni rinkinių pasiūlymai
 
                     </Link>
-                    <Link to="/asm-pasiulymas">Nauja užklausa stilistui</Link>
+                    <Link to="/asm-pasiulymas">Gauti rinkinio pasiūlymą</Link>
                 </div>
             )}
         </div>
