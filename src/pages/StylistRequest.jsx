@@ -221,25 +221,22 @@ export default function StylistRequest() {
 
                 <br></br>
                 <fieldset className="option-group">
-
                     <legend>Dydis</legend>
                     <div className="chips">
-                        {SIZES.map((s) => {
-
-                            return (
-                                <button
-                                    key={s}
-                                    type="button"
-                                    className={`chip ${size === s ? 'is-active' : ''}`}
-                                    aria-pressed={size === s}
-                                    onClick={() => { setSize(s); setAdded(false); }}
-                                >
-                                    {s}
-                                </button>
-                            );
-                        })}
+                        {SIZES.map((s) => (
+                            <button
+                                key={s}
+                                type="button"
+                                className={`chip ${size === s ? 'is-active' : ''}`}
+                                aria-pressed={size === s}
+                                onClick={() => { setSize(s); setAdded(false); }}
+                            >
+                                {s}
+                            </button>
+                        ))}
                     </div>
                 </fieldset>
+
 
                 <div className="sr-submit">
                     <button className="button button-primary" disabled={!hasInput} onClick={submit}>

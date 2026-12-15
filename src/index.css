@@ -187,6 +187,27 @@ main {
   .button-primary:hover {
     background: #ffd65a;
   }
+
+  .sr-tab.is-active {
+    color: #14171f;
+  }
+
+  .period,
+  .chip {
+    border-color: var(--muted);
+  }
+
+  .period.is-active {
+    background: var(--denim-soft);
+    border-color: var(--denim);
+    box-shadow: inset 0 0 0 1.5px var(--denim);
+  }
+
+  .chip.is-active {
+    background: var(--denim);
+    border-color: var(--denim);
+    color: #14171f;
+  }
 }
 
 .text-link {
@@ -789,6 +810,14 @@ input[type='range'] {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.periods-months {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+  margin-top: 0.6rem;
 }
 
 .period {
@@ -975,6 +1004,23 @@ input[type='range'] {
 
 .table th {
   font-family: var(--font-display);
+}
+
+.product-measurements {
+  border-bottom: none;
+}
+
+.measurements-table th:not([scope="row"]),
+.measurements-table td {
+  text-align: center;
+}
+
+.measurements-table th[scope="row"] {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-weight: 400;
+  white-space: nowrap;
+  padding-right: 1.5rem;
 }
 
 details {
@@ -1240,9 +1286,10 @@ details p {
   align-items: center;
   gap: .5rem;
   padding: .6rem 1.1rem;
-  border: 1px solid var(--ps-line);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
@@ -1483,6 +1530,11 @@ details p {
   font-size: .85rem;
   text-align: center;
   line-height: 1.25;
+}
+
+.sr-months-select {
+  width: 100%;
+  max-width: 260px;
 }
 
 .sr-submit {

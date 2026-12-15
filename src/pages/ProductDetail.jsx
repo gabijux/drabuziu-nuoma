@@ -11,7 +11,7 @@ import { getImpact } from '../data/impact.js';
 import NotFound from './NotFound.jsx';
 
 const MIN_DAYS = 1;
-const MAX_DAYS = 20;
+const MAX_DAYS = 30;
 
 const toISO = (d) => {
   const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -34,8 +34,8 @@ export default function ProductDetail() {
 
   const [mode, setMode] = useState(params.get('nuoma') === 'ilgalaike' ? 'long' : 'short');
   const [size, setSize] = useState('');
-  const [days, setDays] = useState(RENTAL_PERIODS[0].days);       // trumpalaikė: skaičius arba 'custom'
-  const [months, setMonths] = useState(RENTAL_PERIODS_M[0].months); // ilgalaikė
+  const [days, setDays] = useState(RENTAL_PERIODS[0].days);
+  const [months, setMonths] = useState(RENTAL_PERIODS_M[0].months);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [added, setAdded] = useState(false);
@@ -50,7 +50,7 @@ export default function ProductDetail() {
   const customValid = isCustom && customDays >= MIN_DAYS && customDays <= MAX_DAYS;
   const customError =
     isCustom && from && to && !customValid
-      ? customDays < MIN_DAYS ? `Mažiausias laikotarpis – ${MIN_DAYS} d.` : `Didžiausias trumpalaikės nuomos laikotarpis – ${MAX_DAYS} d.`
+      ? customDays < MIN_DAYS ? `Mažiausias laikotarpis – ${MIN_DAYS} d.` : `Didžiausias pasirinktas laikotarpis – ${MAX_DAYS} d.`
       : '';
 
   const category = getCategory(product.category);
@@ -102,6 +102,46 @@ export default function ProductDetail() {
             <div><dt>Proga</dt><dd>{product.occasion}</dd></div>
             <div><dt>Parduotuvėje kainuotų apie</dt><dd>{formatPrice(product.value)}</dd></div>
           </dl>
+
+          {product.measurements && (
+            <details className="product-measurements">
+              <summary>Matmenys (cm)</summary>
+              <table className="table measurements-table">
+                <thead>
+                  <tr>
+                    <th></th>
+                    {product.measurements.sizes.map((s) => <th key={s}>{s}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {product.measurements.rows.map((row) => (
+                    <tr key={row.label}>
+                      <th scope="row">{row.label}</th>
+                      {row.values.map((v, i) => <td key={i}>{v}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          )}
+
+          <div className="sr-tabs" role="tablist" aria-label="Nuomos tipas">
+            {[
+              { id: 'short', label: 'Trumpalaikė nuoma' },
+              { id: 'long', label: 'Ilgalaikė nuoma' },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={mode === m.id}
+                className={`sr-tab ${mode === m.id ? 'is-active' : ''}`}
+                onClick={() => switchMode(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
 
           <fieldset className="option-group">
             <legend>Dydis</legend>

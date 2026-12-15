@@ -10,12 +10,7 @@ const MAX = {
   long: Math.max(...products.map((p) => priceOf(p, 'long'))),
 };
 
-const MODES = [
-  { id: 'short', label: 'Trumpalaikė nuoma', param: '' },
-  { id: 'long', label: 'Ilgalaikė nuoma', param: 'ilgalaike' },
-];
-
-// Kokia tvarka rodomos kategorijos, kai pasirinkta „Rekomenduojami“
+// Kokia tvarka rodomos kategorijos, kai pasirinkta „Rekomenduojami”
 const CATEGORY_ORDER = {
   short: ['sukneles', 'kostiumai', 'marskiniai', 'svarkai', 'kelnes', 'paltai'], // progoms
   long: ['paltai', 'svarkai', 'kelnes', 'marskiniai', 'kostiumai', 'sukneles'],  // sezoniniai
@@ -32,8 +27,7 @@ export default function Catalog() {
   const [params, setParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // Filtrai ir nuomos tipas saugomi URL, todėl sąrašą galima bendrinti ar išsaugoti
-  const mode = params.get('nuoma') === 'ilgalaike' ? 'long' : 'short';
+  const mode = 'short';
   const query = params.get('q') ?? '';
   const categories = params.get('kategorija')?.split(',').filter(Boolean) ?? [];
   const sizes = params.get('dydis')?.split(',').filter(Boolean) ?? [];
@@ -45,15 +39,6 @@ export default function Catalog() {
     const next = new URLSearchParams(params);
     if (value === '' || value == null || (Array.isArray(value) && value.length === 0)) next.delete(key);
     else next.set(key, Array.isArray(value) ? value.join(',') : value);
-    setParams(next, { replace: true });
-  };
-
-  // Keičiant nuomos tipą, kainos filtras nunulinamas (skiriasi skalės)
-  const setMode = (m) => {
-    const next = new URLSearchParams(params);
-    next.delete('kaina');
-    if (m.param) next.set('nuoma', m.param);
-    else next.delete('nuoma');
     setParams(next, { replace: true });
   };
 
@@ -83,28 +68,12 @@ export default function Catalog() {
 
   const activeFilterCount = categories.length + sizes.length + (occasion ? 1 : 0) + (maxPrice < MAX[mode] ? 1 : 0);
 
-  // Išvalo filtrus, bet palieka pasirinktą nuomos tipą
-  const clearAll = () => setParams(mode === 'long' ? { nuoma: 'ilgalaike' } : {}, { replace: true });
+  const clearAll = () => setParams({}, { replace: true });
 
   return (
     <div className="container catalog">
       <div className="catalog-head">
         <h1>Drabužiai nuomai</h1>
-
-        <div className="sr-tabs" role="tablist" aria-label="Nuomos tipas">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={mode === m.id}
-              className={`sr-tab ${mode === m.id ? 'is-active' : ''}`}
-              onClick={() => setMode(m)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
 
         <div className="catalog-toolbar">
           <label className="search">

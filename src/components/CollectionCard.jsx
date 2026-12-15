@@ -4,18 +4,24 @@ import { Link } from 'react-router-dom';
 import Garment from './Garment.jsx';
 import RequestView from './RequestView.jsx';
 import { useAccount } from '../context/AccountContext.jsx';
-import { getProduct, getCategory, RENTAL_PERIODS, rentalPrice, formatPrice } from '../data/products.js';
+import { getProduct, getCategory, RENTAL_PERIODS, RENTAL_PERIODS_M, rentalPrice, rentalPriceM, formatPrice } from '../data/products.js';
 
 const fmt = (iso) => new Date(iso).toLocaleDateString('lt-LT');
 
+const parsePeriod = (val) => {
+    if (val.endsWith('m')) return { unit: 'months', n: Number(val.slice(0, -1)) };
+    return { unit: 'days', n: Number(val.slice(0, -1)) };
+};
+
 export default function CollectionCard({ c, request }) {
     const { orderCollection } = useAccount();
-    const [days, setDays] = useState(RENTAL_PERIODS[0].days);
+    const [period, setPeriod] = useState(`${RENTAL_PERIODS[0].days}d`);
     const [showReq, setShowReq] = useState(false);
     const [justOrdered, setJustOrdered] = useState(false);
 
+    const { unit, n } = parsePeriod(period);
     const lines = c.items.map((i) => ({ ...i, product: getProduct(i.productId) })).filter((i) => i.product);
-    const total = lines.reduce((s, i) => s + rentalPrice(i.product, days), 0);
+    const total = lines.reduce((s, i) => s + (unit === 'months' ? rentalPriceM(i.product, n) : rentalPrice(i.product, n)), 0);
     const ordered = c.status === 'ordered';
 
     return (
@@ -48,15 +54,24 @@ export default function CollectionCard({ c, request }) {
                     <>
                         <label className="coll-days">
                             Nuomos laikotarpis
-                            <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                                {RENTAL_PERIODS.map((p) => <option key={p.days} value={p.days}>{p.days} d.</option>)}
+                            <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+                                <optgroup label="Dienos">
+                                    {RENTAL_PERIODS.map((p) => (
+                                        <option key={p.days} value={`${p.days}d`}>{p.days} d.</option>
+                                    ))}
+                                </optgroup>
+                                <optgroup label="Mėnesiai">
+                                    {[1, 2, 3, 6].map((m) => (
+                                        <option key={m} value={`${m}m`}>{m} {m === 1 ? 'mėnuo' : 'mėnesiai'}</option>
+                                    ))}
+                                </optgroup>
                             </select>
                         </label>
                         <p className="coll-total">Iš viso: <strong>{formatPrice(total)}</strong></p>
                         <button
                             type="button"
                             className="button button-primary"
-                            onClick={() => { orderCollection(c.id, days); setJustOrdered(true); }}
+                            onClick={() => { orderCollection(c.id, unit === 'months' ? n * 30 : n); setJustOrdered(true); }}
                         >
                             Užsakyti rinkinį
                         </button>
