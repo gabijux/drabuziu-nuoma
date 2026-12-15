@@ -35,10 +35,8 @@ export default function PersonalSetSection() {
 
                 <li className="ps-step">
                     <h3>DI stilistas įvertina</h3>
-
-
-                    <div className="ps-stylist" >
-                        <img src="../../public/thinking.png"></img>
+                    <div className="ps-stylist">
+                        <img src="/thinking.png" alt="DI stilistas apgalvoja tavo stilių" width="512" height="512" loading="lazy" />
                     </div>
                 </li>
 
@@ -55,8 +53,8 @@ export default function PersonalSetSection() {
 
                 <li className="ps-step">
                     <h3>Įvertini ir nuomoji, kas patiko</h3>
-                    <div className="ps-stylist" >
-                        <img src="../../public/like.png"></img>
+                    <div className="ps-stylist">
+                        <img src="/like.png" alt="Patinka arba nepatinka" width="512" height="512" loading="lazy" />
                     </div>
                 </li>
             </ol>
