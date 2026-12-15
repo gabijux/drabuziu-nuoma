@@ -31,6 +31,8 @@ export default function Cart() {
   }
 
   const subtotal = items.reduce((sum, item) => sum + item.price, 0);
+  const protection = subtotal * 0.1;
+  const total = subtotal + protection + DELIVERY;
 
   const handleOrder = () => {
     clearCart();
@@ -65,9 +67,9 @@ export default function Cart() {
           <h2>Suma</h2>
           <dl>
             <div><dt>Nuoma</dt><dd>{formatPrice(subtotal)}</dd></div>
-            <div><dt>Žalos apsauga</dt><dd>{formatPrice(subtotal * 0.1)}</dd></div>
+            <div><dt>Žalos apsauga</dt><dd>{formatPrice(protection)}</dd></div>
             <div><dt>Pristatymas į paštomatą</dt><dd>{formatPrice(DELIVERY)}</dd></div>
-            <div className="summary-total"><dt>Iš viso</dt><dd>{formatPrice(subtotal + DELIVERY)}</dd></div>
+            <div className="summary-total"><dt>Iš viso</dt><dd>{formatPrice(total)}</dd></div>
           </dl>
           <button type="button" className="button button-primary button-block" onClick={handleOrder}>
             Pateikti užsakymą
